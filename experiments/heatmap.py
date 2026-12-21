@@ -44,7 +44,8 @@ for ax,img,label in zip(axes,values,['Fixed','Topology']):
     ax.tick_params(labelsize=8)
     for spine in ax.spines.values():
         spine.set_visible(False)
-fig.colorbar(hm,ax=axes,shrink=.88,label='Wait ticks per cell')
+legend=fig.add_axes([.855,.125,.021,.74])
+fig.colorbar(hm,cax=legend,label='Wait ticks per cell')
 fig.subplots_adjust(left=.045,bottom=.09,top=.9,right=.815,wspace=.14)
 plt.rcParams.update({'svg.fonttype':'none','svg.hashsalt':'pf'})
 fig.savefig(a.out/'wait.svg',metadata={'Date':None})

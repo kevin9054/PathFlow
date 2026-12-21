@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>PathFlow｜誰先走？多代理人路徑搜尋與壅塞分析</title>
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+html{font-family:"Noto Sans CJK TC","Microsoft JhengHei",sans-serif;color:#163541;background:#e8eeef;font-size:14.5px;line-height:1.72;-webkit-print-color-adjust:exact}
+body{margin:0}
+section{margin:14px auto;background:white;break-after:page;position:relative;width:210mm;height:297mm;padding:15mm 17mm 17mm}
+section:last-child{break-after:auto}
+header,footer{display:flex;justify-content:space-between;align-items:center;font:600 12px/1.5 Arial,"Noto Sans CJK TC";letter-spacing:.075em;color:#57717c}
+header{border-bottom:1px solid #afc5c7;padding-bottom:12px;margin-bottom:23px}
+header b{font:bold 22px/1 Arial;letter-spacing:-1px;color:#087254}
+footer{position:absolute;left:17mm;right:17mm;bottom:10mm;border-top:1px solid #ccdadc;padding-top:8px;font-size:11px}
+h1,h2,h3,h4,p{margin:0}
+h1,h2{letter-spacing:-.035em;line-height:1.32}
+h1{font-size:41px}
+h2{font-size:30px;margin-bottom:15px}
+h3{font-size:18px;margin-top:21px;margin-bottom:6px;line-height:1.5;color:#12644e}
+p{margin:5px 0 12px;color:#314c58;text-align:justify}
+strong{color:#075942}
+.eyebrow{font:700 12px/1.4 Arial,"Noto Sans CJK TC";letter-spacing:.14em;color:#087254;margin-bottom:9px}
+.lead{font-size:17px;line-height:1.7;color:#294554;margin:12px 0 18px}
+.en{font:15px/1.45 Arial;color:#557079;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13.5px;margin:13px 0 11px}
+td,th{padding:8px 10px;border-bottom:1px solid #d9e3e2;text-align:right}
+th{background:#eaf1ef;color:#37565c;font-weight:600}
+tr.highlight td{background:#e1f4eb;color:#085b48;font-weight:700}
+td:first-child,th:first-child,table.left *{text-align:left}
+td:first-child{white-space:nowrap}
+.note,figcaption{font-size:12px;color:#55707a;line-height:1.65}
+figure{margin:13px 0}
+img{max-width:100%;display:block;margin:auto}
+figcaption{margin-top:9px}
+.callout{border-left:4px solid #0d9069;background:#eef7f3;padding:14px 17px;color:#174f47;margin-top:17px}
+.callout strong{display:block;margin-bottom:3px}
+.hero{background:#122f3c;color:#fff;padding:24px 24px 19px;margin:22px 0 20px;border-radius:12px}
+.hero p{color:#c3d6dc;margin:4px 0;font-size:13px}
+.hero b{color:#87edc6;font-size:21px}
+.hero svg{display:block;margin:5px auto 11px;width:100%}
+.kpis{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;margin:18px 0 14px}
+.kpis div{border-top:2px solid #0d9069;padding-top:10px;color:#446471;font-size:13px}
+.kpis b{display:block;font:bold 29px/1.25 Arial;color:#103d3b;margin-bottom:4px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:25px}
+.pair p{font-size:14px}
+a{color:#096a5c;text-decoration-line:underline;text-underline-offset:3px}
+.equation{padding:13px 15px;background:#f2f5f6;font:16px/1.55 Georgia,"Noto Sans CJK TC";color:#163b4b;text-align:center;margin:12px 0}
+.compact td,.compact th{padding:6px 8px}
+.ref{font:13px/1.55 Arial,"Noto Sans CJK TC";text-align:left}
+@media print{html{background:white}section{margin:0}}
+
+section:is(:nth-of-type(2),:nth-of-type(3),:nth-of-type(5),:nth-of-type(10),:nth-of-type(11)){line-height:1.6;font-size:14px}
+section:is(:nth-of-type(2),:nth-of-type(3),:nth-of-type(5),:nth-of-type(10),:nth-of-type(11)) :is(th,td){padding-block:5px}
+section:is(:nth-of-type(2),:nth-of-type(3),:nth-of-type(5),:nth-of-type(10),:nth-of-type(11)) h3{margin-top:16px}
+section:nth-of-type(5) p{margin:4px 0 8px}
+section:nth-of-type(7) figure{margin:27px 0}
+</style></head><body>
+<section>
+<div class="eyebrow">MULTI-AGENT PATHFINDING　 /　研究摘要</div>
+<h1>誰先走？<br>多 NPC 路徑規劃與交通壅塞</h1>
+<div class="en">Topology-Aware Priority Ordering for Multi-Agent Pathfinding and Congestion Analysis</div>
+<p class="lead">兩名角色在走廊迎面相遇時，讓離避車空間較遠的一方先規劃，另一方就有機會側身讓路。把這條直覺放進大型迷宮，還能提高整隊的通過率嗎？</p>
+<div class="hero"><b>一個避車格，兩種結果</b>
+<svg viewBox="0 0 590 140" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<g id="bay"><rect x="0" y="52" width="248" height="48" rx="5" fill="#285164"/><rect x="50" y="2" width="48" height="55" rx="4" fill="#285164"/><path d="M49 52v48 M99 52v48 M149 52v48 M199 52v48" stroke="#122f3c" stroke-width="2"/></g>
+</defs>
+<g transform="translate(9,3)"><use href="#bay"/><path d="M24 76h94 M224 76h-94" stroke="#fdc063" stroke-width="3" stroke-dasharray="6 4"/><circle cx="24" cy="76" r="14" fill="#71c7ff"/><circle cx="224" cy="76" r="14" fill="#ffbe64"/><path d="M114 66l20 20m0-20l-20 20" stroke="#ff8575" stroke-width="5"/><text x="124" y="125" text-anchor="middle" fill="white" font-size="14">藍方先排，橘方受阻</text></g>
+<g transform="translate(330,3)"><use href="#bay"/><path d="M24 76h50v-50" stroke="#71c7ff" stroke-width="3" fill="none" stroke-dasharray="6 4"/><path d="M222 77h-188l12-8m-12 8l12 8" stroke="#ffbe64" stroke-width="3" fill="none"/><circle cx="74" cy="26" r="14" fill="#71c7ff"/><circle cx="74" cy="76" r="14" fill="#ffbe64"/><text x="124" y="125" text-anchor="middle" fill="white" font-size="14">橘方先排，藍方進入避車格</text></g>
+</svg>
+<p>兩人從走廊兩端互換目的地。先規劃者保留最短路徑，後規劃者可等待或繞路。</p></div>
+<div class="kpis"><div><b>38 / 42</b>岔路遠者優先的走廊成功數</div><div><b>491 / 500</b>同一策略在公開案例的成功數</div><div><b>57 / 57</b>放寬步數上限後成功的重試</div></div>
+<h3>先問為何失敗，再比較成功率</h3>
+<p>固定順序在走廊只解出 19 組，在公開案例卻解出 492 組。將碰到 256 步上限的試跑放寬到 512 步後，兩種排序都成功 495 組。這項研究顯示，特定會車情境的優勢無法直接推論到一般地圖，搜尋上限也會改變對策略的評價。</p>
+<div class="callout"><strong>可重現的研究成果</strong>C++17 求解器和獨立驗證器、7,000 筆正式試跑、57 筆上限複驗、雙欄互動模擬器。<br>本專案使用 OpenAI Codex 協助實作、測試、分析與文字整理。</div>
+</section>
+<section>
+<div class="eyebrow">EXECUTIVE SUMMARY　 /　比較與實作</div>
+<h2>優先處理長路程，平均延遲較低</h2>
+<p class="lead">在五種方法都成功的 467 個案例裡，長程優先每名 NPC 平均多走或等待 0.709 步，固定順序為 0.946 步。以固定順序為基準，前者的平均額外步數少約 25.1%。</p>
+<table><thead><tr><th>規劃順序</th><th>成功數 / 500</th><th>平均等待</th><th>平均延遲</th><th>平均完工</th><th>耗時中位數</th></tr></thead>
+<tbody><tr><td>固定順序</td><td>492</td><td>0.420</td><td>0.946</td><td>68.07</td><td>5.15 ms</td></tr>
+<tr><td>隨機順序</td><td>491</td><td>0.386</td><td>0.936</td><td>67.63</td><td>4.94 ms</td></tr>
+<tr><td>短程優先</td><td>479</td><td>0.706</td><td>1.318</td><td>72.00</td><td>5.05 ms</td></tr>
+<tr class="highlight"><td>長程優先</td><td>492</td><td>0.234</td><td>0.709</td><td>64.25</td><td>5.01 ms</td></tr>
+<tr><td>岔路遠者優先</td><td>491</td><td>0.474</td><td>0.989</td><td>68.58</td><td>4.77 ms</td></tr></tbody></table>
+<p class="note">試跑上限為 256 步，隨機策略使用種子 42。成功數與耗時使用各策略全部 500 例。等待、延遲和完工時間只採共同成功案例，各案例等權，單位為時間步。耗時是共享 Linux 環境的一次量測。</p>
+<h3>實驗如何控制變因</h3>
+<p>在 Moving AI Lab 的五張 32 × 32 地圖上，固定各次試驗的起終點、NPC 數量、搜尋器、移動規則及同分處理，只改變優先順序。每張地圖有 20 份隨機情境，每份分別取前 5、10、25、50 和 100 名 NPC。使用同一份情境的不同人數彼此相關。</p>
+<h3>最適合現場驗證的一組反例</h3>
+<p>載入互動頁的「研究結果」，依序打開情境 03 與 07。兩組都在同一張迷宮，且都有 100 名 NPC。情境 03 是岔路優先通過，情境 07 則是固定順序通過。只把上限調到 512 步，兩個先前失敗的規劃分別需要 263 步和 397 步。</p>
+<div class="pair"><div><h3>實作與驗證</h3><p>500 張隨機地圖的 A* 與 BFS 距離一致。驗證器另查端點、穿牆、同格和交換。77 組互動版與原生版測試逐條比對軌跡。</p></div>
+<div><h3>如何解讀</h3><p>「離岔路較遠」只描述起點附近的局部限制。進入交會路段的時間、流向、排隊與替代道路，可能比起點周圍的岔路更重要。</p></div></div>
+<div class="callout"><strong>附件導覽</strong>在下載的<a href="https://github.com/kevin9054/PathFlow">私人 GitHub 專案</a>中，開啟 PathFlow.html 即可離線操作。docs 內附完整報告與示範影片，results 內保留逐次數據。資料來自 <a href="https://www.movingai.com/benchmarks/mapf.html">Moving AI Lab</a>（Stern 等，2019，ODC-By 1.0）。</div>
+</section>
+<section>
+<div class="eyebrow">01　 /　問題定義</div><h2>同一條最短路徑，會被誰先佔用？</h2>
+<p class="lead">每位 NPC 都能單獨抵達終點，不代表所有人能同時沿著各自的最短路移動。多代理人路徑搜尋要同時決定「去哪裡」和「哪一步可以到」。</p>
+<h3>研究問題</h3>
+<table class="left"><tr><th>問題</th><th>操作方式</th><th>主要觀察值</th></tr>
+<tr><td>RQ1　規模</td><td>同一份情境增加 NPC 人數</td><td>原始衝突、成功率、耗時</td></tr>
+<tr><td>RQ2　順序</td><td>切換固定、隨機、短程與長程優先</td><td>共同成功集合的成本與等待</td></tr>
+<tr><td>RQ3　地形</td><td>改為離最近岔路較遠者優先</td><td>相對固定順序的配對成敗</td></tr></table>
+<h3>共同模型</h3>
+<p>靜態平面格網 G = (V, E) 的每一格代表一個可行位置。令 pᵢ(t) 為第 i 名角色在時間 t 的位置。每名角色由自己的起點出發。每一步可以移到相鄰四格之一，或等待一個時間步。所有動作成本為一，角色同步更新。起點彼此相異，終點彼此相異。</p>
+<table class="left"><tr><th>情形</th><th>範例</th><th>處理</th></tr>
+<tr><td>同格衝突</td><td>兩人同時進入同一格</td><td>禁止</td></tr>
+<tr><td>交換衝突</td><td>甲從 U 到 V，乙同一步從 V 到 U</td><td>禁止</td></tr>
+<tr><td>跟隨移動</td><td>甲從 U 到 V，乙從 W 到 U，W ≠ V</td><td>允許</td></tr>
+<tr><td>抵達後移除</td><td>時間 T 抵達仍佔格，T + 1 起不佔格</td><td>所有方法一致</td></tr></table>
+<h3>與既有研究的關係</h3>
+<p>沿用 Stern 等人 [1] 的 MAPF 衝突分類與抵達假設。Silver [2] 的時空搜尋與預約表提供規劃機制。Zhang 等人 [3] 整理過路程及可選路徑相關排序。Li 等人 [4] 分析狹窄走廊的成對對稱問題。本專案測試廉價的起點岔路距離特徵，未訓練模型，也沒有採用 CBS 的衝突分支。</p>
+<div class="callout"><strong>研究範圍</strong>研究對象是一次性的離散格網任務。角色抵達後不再佔用空間，不考慮變速、實體半徑、連續碰撞、即時插單或車輛轉彎。結果適合解讀這套遊戲模擬規則。</div>
+</section>
+<section>
+<div class="eyebrow">02　 /　演算法</div><h2>從靜態最短路到時空預約</h2>
+<p class="lead">規劃器一次處理一個 NPC。第 i 次搜尋會避開前面已排定的時間與位置。先行者不會因後來者失敗而退回修改自己的路徑。</p>
+<h3>第一步　計算獨立路徑</h3>
+<p>先忽略其他 NPC，以四向 A* 求每人的最短路徑及長度 L。優先佇列依估計總成本 f、剩餘距離 h、格子編號依序遞增，格子編號為 y × 寬度 + x。這樣遇到同長路徑時兩個實作也能選到同一條。每次獨立搜尋都要成功，才能繼續。</p>
+<div class="equation">f = g + h　　 h = |x − x<sub>goal</sub>| + |y − y<sub>goal</sub>|</div>
+<h3>第二步　替每人排優先順序</h3>
+<p>固定順序照檔案列次，隨機順序採 xorshift32 和 Fisher–Yates 洗牌。短程及長程分別依 L 遞增或遞減。岔路特徵 D 由多源 BFS 得到，將所有至少有三個可行鄰格的格子同時放進佇列，逐圈標上距離。無岔路的連通分量以全圖可行格數作為哨兵值。D 越大越先處理，同分維持原列次。</p>
+<h3>第三步　加入時間和等待動作</h3>
+<p>時空搜尋的狀態是 (v, t)。所有可達同一狀態的路徑成本恰為 t，因此初次發現就能確定該狀態成本。參考下一步的抵達預約，允許前進、轉彎、回頭或等待。最早抵達後立即停止，沿父節點回溯路徑。</p>
+<table class="left"><tr><th>欲移動 U → V</th><th>檢查下一個時間步</th></tr>
+<tr><td>抵達格是否有人</td><td>若 incoming[t + 1, V] 已經有值，拒絕此次移動。</td></tr>
+<tr><td>是否有人從 V 移到 U</td><td>若 incoming[t + 1, U] 等於 V，拒絕反向交換。</td></tr>
+<tr><td>何時寫入</td><td>個人整條路徑排完後才更新預約，保留抵達當步。</td></tr></table>
+<h3>空間與限制</h3><p>多源 BFS 成本為 O(|V| + |E|)。若地圖含牆共 M 格，時間上限為 H，密集預約表佔 O(MH)。單人時空搜尋至多有 |V| × (H + 1) 個有效狀態。優先規劃速度取決於地形與排序，無法保證完整性或全隊總成本最小。</p>
+</section>
+<section>
+<div class="eyebrow">03　 /　機制驗證</div><h2>42 組會車情境，4 組無法靠排序解決</h2>
+<p class="lead">把走廊拉長或改變避車格的位置，就能分開檢查「順序選錯」和「任何順序都排不出來」兩類失敗。這個小實驗另用聯合狀態搜尋檢查每張地圖是否有解。</p>
+<h3>兩人交換端點</h3>
+<p>走廊長度 n 從 5 到 11，每個內側位置 p 都各放一次避車格，共計 3 + 4 + … + 9 = 42 組。A 在左端，B 在右端，先行者直走。岔路距離分別是 p 和 n − 1 − p。同距離由 A 先。上限設 30 步。</p>
+<table class="compact"><tr><th>走廊長度</th><th>案例</th><th>固定 A 先</th><th>近者先</th><th>遠者先</th><th>聯合 BFS</th></tr>
+<tr><td>5</td><td>3</td><td>1</td><td>0</td><td>2</td><td>3</td></tr>
+<tr><td>6</td><td>4</td><td>2</td><td>0</td><td>4</td><td>4</td></tr>
+<tr><td>7</td><td>5</td><td>2</td><td>0</td><td>4</td><td>5</td></tr>
+<tr><td>8</td><td>6</td><td>3</td><td>0</td><td>6</td><td>6</td></tr>
+<tr><td>9</td><td>7</td><td>3</td><td>0</td><td>6</td><td>7</td></tr>
+<tr><td>10</td><td>8</td><td>4</td><td>0</td><td>8</td><td>8</td></tr>
+<tr><td>11</td><td>9</td><td>4</td><td>0</td><td>8</td><td>9</td></tr>
+<tr class="highlight"><td>合計</td><td>42</td><td>19</td><td>0</td><td>38</td><td>42</td></tr></table>
+<h3>中央避車格為何例外</h3>
+<p>當兩人距離岔路相同，第一人直走時，第二人最快也只能同一刻抵達岔路，因而無法提前進入避車格。若容許第一人也配合，以下是 n = 5、p = 2 的一條 6 步聯合解。格子從 0 開始編號，B 先進中央格再往上讓路。</p>
+<table><tr><th>時間步</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th></tr>
+<tr><td>A</td><td>0</td><td>0</td><td>1</td><td>2</td><td>3</td><td>3</td><td>4</td></tr>
+<tr><td>B</td><td>4</td><td>3</td><td>2</td><td>避車格</td><td>2</td><td>1</td><td>0</td></tr></table>
+<p class="note">資料來自 results/corridor.csv。tests/corridor.py 將兩人位置組成狀態，枚舉兩人可能動作並排除衝突，用 BFS 求最短完工時間。聯合搜尋只用在這批雙人小圖。</p>
+<div class="callout">走廊是為了檢查機制而建造的特殊案例。38／42 是特定地形下的結果，不適合作為一般地圖的預期成功率。</div>
+</section>
+<section>
+<div class="eyebrow">04　 /　實驗設計</div><h2>固定 500 組任務，再交換規劃順序</h2>
+<p class="lead">用同一張地圖、同一批起點和終點比較各種策略。額外的亂數種子增加對排序波動的了解，並沒有增加獨立地圖數。</p>
+<table><tr><th>Moving AI 地圖 [5]</th><th>可行格</th><th>100 人密度</th><th>案例數</th></tr>
+<tr><td>empty-32-32</td><td>1,024</td><td>9.77%</td><td>100</td></tr>
+<tr><td>random-32-32-10</td><td>922</td><td>10.85%</td><td>100</td></tr>
+<tr><td>random-32-32-20</td><td>819</td><td>12.21%</td><td>100</td></tr>
+<tr><td>maze-32-32-2</td><td>666</td><td>15.02%</td><td>100</td></tr>
+<tr><td>maze-32-32-4</td><td>790</td><td>12.66%</td><td>100</td></tr></table>
+<p class="note">每張地圖皆使用官方 random 1 至 20，每份取五種人數的前 N 筆。密度只反映可通行格的初始佔比，無法表示人流方向或局部瓶頸。</p>
+<h3>7,000 次如何組成</h3>
+<p>500 個案例 × 5 種主要排序 = 2,500 次。額外 5 個特徵組合 × 500 = 2,500 次。另外 4 顆亂數種子各 500 次，共 2,000 次。每個案例用固定的偽亂數流程打散各策略的執行順序，減少策略長期佔用同一時段的問題。步數上限的 57 次複驗另計。</p>
+<h3>正確性與計時</h3>
+<p>每個宣告成功的輸出都用另一套邏輯檢查端點、時限、非法跳格、抵達後逗留、同格及交換衝突。若發現無效解，程式以錯誤狀態結束。合規但規劃失敗則留下失敗原因和 NPC 編號，成本欄留白。</p>
+<p>使用 Linux x86-64 共享運算環境，系統回報 AMD EPYC 9V74。GCC 14.2.0，C++17，Release 選項 -O3 -DNDEBUG。以 steady_clock 測量所有獨立規劃、特徵、排序、預約表與時空搜尋，不含讀檔、輸出、品質統計、驗證與動畫。各組合只量一次，不能推論為穩定的即時幀率。</p>
+<div class="callout"><strong>成本比較的分母</strong>成功率分母包含失敗。比較等待和完工時，先對五個主要策略取成功案例交集，再以每個案例為一票，避免把某個方法未完成的困難案例當作零成本。</div>
+</section>
+<section>
+<div class="eyebrow">05　 /　主要結果</div><h2>策略表現與地圖結構有關</h2>
+<p class="lead">空曠圖的五個排序都完成 100 組。在 maze-32-32-4，長程優先完成 99 組，短程優先只完成 83 組。換成 maze-32-32-2，長程優先又降到 93 組。</p>
+<figure><img src="../results/maps.svg" alt="五張地圖和五個排序的成功率"><figcaption>圖 1　每格代表 100 個配對案例的成功率，搜尋上限 256 步。Noise 為隨機障礙圖，Maze 為兩張迷宮。隨機優先使用種子 42。資料見 results/maps.csv。</figcaption></figure>
+<h3>只比較固定順序與岔路優先</h3>
+<div class="kpis"><div><b>489</b>兩種順序都成功</div><div><b>3 ＋ 2</b>固定獨有 3 組，岔路獨有 2 組</div><div><b>6</b>兩種順序都失敗</div></div>
+<p>兩個策略成敗相反的五組案例全部在 maze-32-32-4、100 人時出現。固定順序獨有情境 07、08、17，岔路優先獨有情境 03、19。同一個總成功率可能來自不同案例，保留配對資料才能看見這些差異。</p>
+<h3>相差一例能支持什麼推論？</h3>
+<p>岔路優先相對固定順序的成功率差為 −0.2 個百分點。將五張地圖視為固定，在每張圖內對 20 個情境群組有放回抽樣，保留每組五個人數，重抽一萬次。百分位法的 95% 區間約為 −1.0 到 +0.6 個百分點。資料不足以支持岔路優先普遍較好，也不能據此宣稱兩者永遠等效。</p>
+</section>
+<section>
+<div class="eyebrow">06　 /　規模效應</div><h2>人數增加，衝突與耗時一起上升</h2>
+<p class="lead">在尚未協調的最短路徑中，每組平均衝突數從 5 人時的 1.00 次，增至 100 人時的 536.31 次。這包含每一對 NPC 在各步發生的同格或交換衝突。</p>
+<figure><img src="../results/scaling.svg" alt="人數對成功率、規劃時間、等待與完工的影響"><figcaption>圖 2　A、B 使用所有配對案例。C、D 是共同成功集合。橫軸為五個人數類別，類別間距不代表線性增量。平均等待與完工時間的單位為時間步。</figcaption></figure>
+<h3>為什麼 100 人看起來比 50 人快？</h3>
+<p>在固定順序下，50 人平均完工為 82.85 步，100 人卻只有 66.32 步。原因之一是共同成功集合從 98 組縮為 69 組，高難度案例較容易被排除。這個跨組比較並未固定同一批情境，因此不能據此認定多放 NPC 會讓交通更順暢。</p>
+<h3>長尾耗時</h3>
+<p>100 人固定順序的規劃耗時中位數為 12.66 ms，P95 為 657.28 ms。相同人數下，開放圖平均展開約 2,923 個時空狀態，maze-32-32-4 約 641,269 個。地圖與搜尋難度會大幅改變運算成本，遊戲若要求每幀完成，仍需要分時或局部規劃。</p>
+</section>
+<section>
+<div class="eyebrow">07　 /　個案分析</div><h2>同一個瓶頸，排隊時間相差近五倍</h2>
+<p class="lead">以 maze-32-32-4 的情境 07 為例，100 名 NPC 在固定順序下共等待 677 步。岔路優先雖然在放寬上限後找到解，總等待卻增加到 3,135 步。</p>
+<figure><img src="../results/wait.svg" alt="情境 07 的兩種策略累積等待時間"><figcaption>圖 3　以相同的 512 步上限重建兩組路徑。深藍灰色為牆，著色強度為每格累計等待步數，兩張圖使用同一色階。左上角是座標原點。來源為 Moving AI Lab [5]，由 experiments/heatmap.py 彙整。</figcaption></figure>
+<table><tr><th>情境 07</th><th>固定順序</th><th>岔路優先</th></tr>
+<tr><td>最晚抵達</td><td>213 步</td><td>397 步</td></tr>
+<tr><td>平均每人等待</td><td>6.77 步</td><td>31.35 步</td></tr>
+<tr><td>平均額外延遲</td><td>11.41 步</td><td>38.99 步</td></tr>
+<tr><td>最擁擠等待格 (28, 26)</td><td>117 步</td><td>300 步</td></tr></table>
+<h3>起點附近的資訊沒有捕捉到什麼？</h3>
+<p>兩種順序的等待峰值都落在 (28, 26)。岔路距離只量起點到最近分支的距離，沒有描述哪一個分支位在實際路徑上，也沒有考慮何時有多少人想通過。這個案例支持後續檢查「預計通過時間」的價值，但單例不能確立造成排隊的因果機制。</p>
+<p class="note">每當相鄰兩步停在相同位置，就在該格加一。移動與繞路不會增加這張圖的等待值。跨策略比較需同時檢查繞路與延遲。</p>
+</section>
+<section>
+<div class="eyebrow">08　 /　敏感度檢查</div><h2>步數上限如何改變結論</h2>
+<p class="lead">7,000 次主試跑中，6,846 次找到有效解，97 次因既定預約使可搜尋狀態耗盡，另有 57 次碰到 256 步上限。僅對最後一類加倍上限，57 次都在第 257 至 397 步間完成。</p>
+<h3>主策略條件下的分解</h3>
+<table><tr><th>策略</th><th>256 步內完成</th><th>前緣耗盡</th><th>觸及上限</th><th>複驗後合計</th></tr>
+<tr><td>固定</td><td>492</td><td>5</td><td>3</td><td>495</td></tr>
+<tr><td>隨機</td><td>491</td><td>5</td><td>4</td><td>495</td></tr>
+<tr><td>短程</td><td>479</td><td>6</td><td>15</td><td>494</td></tr>
+<tr><td>長程</td><td>492</td><td>8</td><td>0</td><td>492</td></tr>
+<tr class="highlight"><td>岔路遠者</td><td>491</td><td>5</td><td>4</td><td>495</td></tr></table>
+<p class="note">各列分母皆為 500。表內只列五種主要策略及種子 42，並未涵蓋所有 57 筆複驗。最後一欄將非截斷的原結果和截斷後的 512 步複驗合併。原始成敗仍保留在 trials.csv。</p>
+<h3>兩個可重現的反例</h3>
+<table><tr><th>100 人情境</th><th>固定完工</th><th>岔路優先完工</th><th>256 步時的結果</th></tr>
+<tr><td>maze-32-32-4 / 03</td><td>263</td><td>146</td><td>僅岔路優先成功</td></tr>
+<tr><td>maze-32-32-4 / 07</td><td>213</td><td>397</td><td>僅固定成功</td></tr></table>
+<p>這五個成敗相反的案例，其失敗方全都被時限截斷。放寬時限後，固定與岔路遠者優先的成功集合一致。若遊戲有硬性任務期限，仍應看 256 步內的原始完成率。若研究的是找不找得到解，則要把截斷結果獨立列出。</p>
+<h3>為什麼能保留先前結果</h3>
+<p>每個動作耗一步，Manhattan 距離是剩餘步數的下界。新增的 t &gt; 256 狀態，其 f 值必大於 256，無法影響原先在 256 步內取出的終點。對先後順序逐一套用即可保留已排定的解。搜尋前緣提早耗盡且從未碰到上限時，也無法單靠增加上限得到新的後繼。</p>
+<div class="callout">仍然無法排出的案例只能說明「在當前預約順序下失敗」。除了雙人合成地圖，本研究沒有用完備求解器證明一般地圖無解。</div>
+</section>
+<section>
+<div class="eyebrow">09　 /　特徵消融與重試</div><h2>加入更多特徵，成功率未必提高</h2>
+<p>對每個 NPC 計算最近岔路距離 D、獨立路徑上各格的平均需求 C 與個人最短路長 L。需求計入起終點與自己。每個特徵在同一案例內以最小值和最大值縮放至 0 到 1，無變異時記為零。按下式由高到低排序，消融時只去掉指定項。</p>
+<div class="equation">Scoreᵢ = 5 Dᵢ + 3 Cᵢ + 2 Lᵢ</div>
+<table class="compact"><tr><th>保留特徵</th><th>256 步成功</th><th>成功率</th><th>截斷複驗後</th></tr>
+<tr><td>無，固定順序</td><td>492</td><td>98.4%</td><td>495</td></tr>
+<tr><td>D</td><td>491</td><td>98.2%</td><td>495</td></tr>
+<tr><td>C</td><td>485</td><td>97.0%</td><td>491</td></tr>
+<tr><td>L</td><td>492</td><td>98.4%</td><td>492</td></tr>
+<tr><td>D + C</td><td>488</td><td>97.6%</td><td>492</td></tr>
+<tr><td>D + L</td><td>491</td><td>98.2%</td><td>491</td></tr>
+<tr><td>C + L</td><td>493</td><td>98.6%</td><td>493</td></tr>
+<tr><td>D + C + L</td><td>491</td><td>98.2%</td><td>492</td></tr></table>
+<p class="note">每種組合 500 例。權重沿用初始設計，沒有根據這批測試資料尋找最佳權重。C + L 比固定多成功一組，單憑這個差距不宜選為通用策略。</p>
+<h3>隨機種子也會改變排序結果</h3>
+<p>種子 42、617、1229、2309、7919 分別成功 491、487、492、487、487 組。不同種子讓成功數相差達五組，超過固定與岔路優先之間的一組差距。這些種子重複使用相同的 500 例，無法視為額外的獨立樣本。</p>
+<h3>探索性分析　只在失敗時換順序</h3>
+<p>將 256 步的既有紀錄配對，假設固定順序的八個失敗案例都再試一次。改採隨機種子 42 可多完成七組，改用岔路優先可多完成兩組。這是事後重組紀錄的結果，尚未以保留資料驗證，不能據此保證另一批任務也達到 499／500。</p>
+<div class="callout">值得延伸的方向是為失敗類型選擇不同處理方式。遇到截斷可評估放寬時限，遇到預約阻擋可評估局部改序或成對重排。下一輪實驗需固定總計算預算再評估。</div>
+</section>
+<section>
+<div class="eyebrow">10　 /　討論與重現</div><h2>可確認的發現與適用邊界</h2>
+<h3>從局部機制回到原始問題</h3>
+<p>規模方面，獨立最短路的原始衝突增多，計算長尾在迷宮特別明顯。順序方面，長程優先在共同成功集合有較低平均延遲。地形方面，岔路遠者優先能有效處理單一避車格偏向一側的會車，但沒有證據顯示它在五張公開圖上普遍提高成功率。</p>
+<h3>限制與下一輪驗證</h3>
+<p>只有五張 32 × 32 地圖，只有 random 情境，並且抵達後移除角色。部分開放圖接近全部成功，難以區分策略。拓撲同分沿用原列次，這會讓 D 接近固定排序。共享主機的計時波動也限制了效能推論。後續可先鎖定規格，改用未測的 random 21 至 25 與 even 情境，加入抵達後留在終點的條件，再以同一時間預算做第二次比較。</p>
+<h3>如何驗證結果</h3>
+<table class="left compact"><tr><th>要重現的項目</th><th>專案入口</th></tr>
+<tr><td>走廊與錯誤偵測</td><td>tests/check.cpp、tests/corridor.py</td></tr>
+<tr><td>逐筆測量與配對</td><td>results/trials.csv、results/cases.csv、results/paired.csv</td></tr>
+<tr><td>步數複驗與熱圖</td><td>experiments/horizon.py、experiments/heatmap.py</td></tr>
+<tr><td>重建與交叉測試</td><td>README.md、docs/data.md、tests/parity.js、tests/ui.py</td></tr></table>
+<h3>參考文獻與資料集</h3>
+<p class="ref">[1] Stern, R. et al. (2019). <a href="https://arxiv.org/abs/1906.08291">Multi-Agent Pathfinding: Definitions, Variants, and Benchmarks</a>. SoCS, 151–158.</p>
+<p class="ref">[2] Silver, D. (2005). <a href="https://www.davidsilver.uk/wp-content/uploads/2020/03/coop-path-AIIDE.pdf">Cooperative Pathfinding</a>. AIIDE.</p>
+<p class="ref">[3] Zhang, S., Li, J., Huang, T., Koenig, S., &amp; Dilkina, B. (2022). <a href="https://ojs.aaai.org/index.php/SOCS/article/view/21769">Learning a Priority Ordering for Prioritized Planning in Multi-Agent Path Finding</a>. SoCS.</p>
+<p class="ref">[4] Li, J., Gange, G., Harabor, D., &amp; Stuckey, P. J. (2020). <a href="https://jiaoyangli.me/files/2020-ICAPS.pdf">New Techniques for Pairwise Symmetry Breaking in Multi-Agent Path Finding</a>. ICAPS.</p>
+<p class="ref">[5] Sturtevant, N. <a href="https://www.movingai.com/benchmarks/mapf.html">Moving AI Lab MAPF Benchmarks</a>. <a href="https://opendatacommons.org/licenses/by/1-0/">Open Data Commons Attribution License 1.0</a>. 本研究依原始地圖與情境重算四向路徑，並彙整圖表。</p>
+<p class="note">研究工具與寫作協助使用 OpenAI Codex。所有主試跑與複驗均保留成功及失敗紀錄。這份報告是研究型專案的實驗紀錄，尚未經同儕審查。</p>
+</section>
+<script>
+for(const [i,page] of Array.from(document.querySelectorAll('section')).entries()){
+ page.insertAdjacentHTML('afterbegin','<header><b>PathFlow</b><span>GAME AI　 /　多代理人路徑搜尋</span></header>');
+ page.insertAdjacentHTML('beforeend','<footer><span>PATHFLOW　 /　'+(i<2?'研究摘要':'研究報告')+'</span><span>'+String(i+1).padStart(2,'0')+'</span></footer>');
+}
+</script></body></html>
