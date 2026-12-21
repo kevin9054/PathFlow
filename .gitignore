@@ -1,0 +1,10 @@
+/build*/
+/.venv/
+/.cache/
+__pycache__/
+*.pyc
+/.idea/
+/.vscode/
+*.tmp
+/scratch/
+/reproduction/
