@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PathFlow · 多 NPC 路徑實驗室</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap mast"><strong><svg viewBox="0 0 36 36" width="33" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#16362e"/><path d="M8 24h5q5 0 5-6t5-6h5" fill="none" stroke="#85f3c8" stroke-width="3"/><circle cx="8" cy="24" r="3" fill="#85f3c8"/><circle cx="28" cy="12" r="3" fill="#ffd287"/></svg>PathFlow</strong>
+<nav><button data-tab="lab" class="active">互動模擬</button><button data-tab="data">研究結果</button><button data-tab="guide">方法與操作</button></nav>
+<span class="tag">MAPF &nbsp;/&nbsp; LAB 01</span></div></header>
+<main class="wrap">
+<section id="lab">
+<div class="title"><div><h1>同一張地圖，誰先走？</h1><p>切換規劃順序，觀察每個 NPC 如何等待、繞路與抵達。</p></div>
+<div class="actions">
+<button id="load">匯入地圖或回放</button><input id="file" type="file" accept=".map,.scen,.json" multiple hidden>
+<button id="save">匯出 JSON ↓</button></div></div>
+<div class="panel toolbar">
+<label>場景<select id="scene"><option value="depot">雙向貨站</option><option value="bay">單側避車格</option><option value="middle">中央避車格</option><option value="cross">十字路口</option><option value="doors">雙門分流</option><option value="open">空曠平地</option><option value="random">隨機障礙</option><option value="custom" disabled>自訂地圖</option></select></label>
+<label>NPC 數<input id="count" type="number" min="1" max="500" value="16"></label>
+<label>亂數種子<input id="seed" type="number" min="1" max="2147483647" value="42"></label>
+<button id="run" class="solid">重新規劃</button>
+<label>步數上限<select id="limit"><option>256</option><option>512</option></select></label>
+<label>顯示圖層<select id="layer"><option value="route">規劃路徑</option><option value="traffic">佔用時間</option><option value="waits">停等熱圖</option><option value="hits">原始衝突</option><option value="demand">預測需求</option><option value="d">岔路距離</option><option value="degree">相鄰格數</option><option value="none">僅顯示 NPC</option></select></label>
+<label>追蹤<select id="focus"><option value="-1">全部 NPC</option></select></label>
+<button id="edit">編輯地圖</button>
+</div>
+<div id="editor" class="panel" hidden>
+<label>點擊任一側地圖<select id="pen"><option value="wall">增減障礙</option><option value="start">移動起點</option><option value="goal">移動終點</option></select></label>
+<label>NPC<select id="who"></select></label>
+<label>寬<input id="width" type="number" min="2" max="64" value="21"></label>
+<label>高<input id="height" type="number" min="2" max="64" value="13"></label>
+<button id="blank">建立空白地圖</button><button id="undo">撤銷</button><button id="finish" class="solid">完成編輯</button>
+</div>
+<div id="alert" role="alert" hidden></div>
+<div class="boards" id="boards"></div>
+<div class="panel playbar">
+<button id="reset" title="回到起點" aria-label="回到起點">↺</button><button id="play" class="solid">▶ 播放</button>
+<button id="step" title="前進一步" aria-label="前進一步">▸│</button>
+<span id="tick"></span><input type="range" aria-label="時間步" min="0" value="0" max="1" id="time">
+<select id="speed" aria-label="播放速度"><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option><option value="5">5×</option></select>
+</div>
+<div class="under"><div class="legend"><span>● 移動中</span><span>◎ 目的地</span><span>◉ 等待</span><span>■ 障礙</span></div><span id="key"></span></div>
+<div class="panel insight"><span>觀察</span><p id="note"></p></div>
+<details><summary>查看 NPC 規劃順序與各自抵達時間</summary><div class="overflow"><table id="agentTable"></table></div></details>
+</section>
+<section id="data" hidden><h1>從走廊到公開地圖</h1><div id="findings"></div></section>
+<section id="guide" hidden><h1>如何重現一次會車</h1>
+<article><h2>01　把避車格移到中間</h2>
+<p>選「單側避車格」，左側設固定順序，右側設岔路遠者優先。藍方從左出發，橘方從右出發。前者如果先佔走廊，後者來不及進避車格。按「前進一步」觀察右側的避讓。失敗側只畫已經排好的路徑，紅叉標出無法規劃者的起點。</p>
+<p>切換「中央避車格」，兩種順序都會失敗。兩人聯合規劃仍有解。左方先等一步，右方進入中央格後往上讓路，左方即可通過。這說明一旦先規劃者的路徑不能改，換順序能解決的情形有限。</p>
+<h2>02　讀懂畫面</h2><p>每步可上下左右或等待。相同時間不能同格，兩人不能同一步交換位置。抵達那一步仍佔格，下一步移除。完工時間取最晚抵達，平均延遲包含等待與繞路。兩者的單位都是時間步。選擇追蹤對象或點擊角色可聚焦該 NPC。時間軸可拖動，空白鍵播放或暫停，方向鍵逐步移動。</p>
+<p>「各自走最短路」會顯示未協調的軌跡，紅色標示衝突。原始衝突熱圖統計獨立路徑的同格及交換次數，交換計在後檢查者抵達格。佔用、停等圖層使用實際排出的路徑，包含失敗案例的部分路徑。兩側共用色階，游標移到格上可讀數值。</p>
+<h2>03　優先權與資料</h2><p>從所有可往至少三個方向移動的格子同時做 BFS，D 是起點到最近岔路的距離。C 是獨立最短路徑上的平均通行需求，L 是獨立路徑長度。每個特徵在同一情境內縮放至 0–1，混合排序用 5D + 3C + 2L。同分維持原順序。正式數據使用 C++，此頁使用另行核對的 JavaScript 實作。</p>
+<p>選取一份 Moving AI 的 .map 與配對的 .scen 即可載入前 N 名。也可以打開 C++ 匯出的 JSON 或此頁匯出的雙欄 JSON，程式會依照地圖、起終點、策略與種子重新驗算。僅處理本機檔案。自訂或隨機地圖可能無解，最多 64 × 64 格、500 名 NPC，可選 256 或 512 步。</p>
+<h2>04　延伸閱讀</h2>
+<p><a href="https://arxiv.org/abs/1906.08291">Stern et al. · MAPF 定義</a>　<a href="https://www.davidsilver.uk/wp-content/uploads/2020/03/coop-path-AIIDE.pdf">Silver · Cooperative Pathfinding</a>　<a href="https://www.movingai.com/benchmarks/mapf.html">Moving AI Lab · 基準資料</a></p>
+</article></section>
+</main>
+<footer class="wrap">PathFlow &nbsp; / &nbsp; 多代理人路徑搜尋研究　·　四向移動　·　抵達後消失　·　本機執行</footer>
+<script src="engine.js"></script>
+<script src="scenes.js"></script>
+<script src="findings.js"></script>
+<script src="app.js"></script>
+</body></html>

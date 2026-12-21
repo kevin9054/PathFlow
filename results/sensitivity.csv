@@ -1,0 +1,11 @@
+strategy,n,success_256,reservation,horizon,success_after_retry
+c,500,485,9,6,491
+cl,500,493,7,0,493
+dc,500,488,8,4,492
+dcl,500,491,8,1,492
+dl,500,491,9,0,491
+fixed,500,492,5,3,495
+longest,500,492,8,0,492
+random,500,491,5,4,495
+shortest,500,479,6,15,494
+topology,500,491,5,4,495

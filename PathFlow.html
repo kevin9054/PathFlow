@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PathFlow · 多 NPC 路徑實驗室</title>
+<style>*{box-sizing:border-box}
+:root{--ink:#162f32;--soft:#566971;--green:#087858;--line:#d7e0dc;--paper:#f3f6f3;--mono:"SFMono-Regular",Consolas,monospace}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif}
+.wrap{max-width:1272px;padding:0 28px;margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+.mast,.mast strong,.actions,.title,.toolbar,#editor,.playbar,.legend,.under,.insight,.cardtop,.stats,.rank{display:flex;align-items:center;gap:12px}
+.mast{height:69px;justify-content:space-between}
+.mast strong{font:bold 24px/1 Arial;letter-spacing:-1px;gap:9px}
+.tag,#tick,.eyebrow,.num{font:600 13px var(--mono);letter-spacing:.04em}
+.tag{color:var(--soft);font-size:12px}
+button,input,select{font:inherit;color:inherit;padding:7px 11px;background:white;border:1px solid #cad7d2;border-radius:8px;line-height:1.5;font-size:14px;height:38px}
+button,select,input[type=range]{cursor:pointer}
+button{font-weight:600;white-space:nowrap}
+button:hover,select:hover{background:#eef6f1;border-color:#86afa0}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #edaf4d}
+.solid,button.solid:hover{color:white;background:var(--green);border-color:var(--green)}
+button.solid:hover{background:#08533f}
+input[type=number]{width:80px}
+#seed{width:96px}
+nav{display:flex;height:100%;gap:25px}
+nav button{height:100%;border:0;border-radius:0;background:none;padding:0 5px;color:var(--soft);border-bottom:3px solid transparent}
+nav button.active{border-color:var(--green);color:var(--green)}
+.title,.under{justify-content:space-between}
+.title{margin:25px 0 19px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(23px,2.3vw,33px);letter-spacing:-.04em;line-height:1.4}
+p{color:var(--soft);margin-top:5px}
+[hidden]{display:none!important}
+.panel,article,details{background:white;border:1px solid var(--line);border-radius:13px}
+.toolbar,#editor{padding:12px 16px;align-items:flex-end;flex-wrap:wrap;gap:12px}
+.toolbar{justify-content:space-between}
+label{display:flex;gap:4px;flex-direction:column;font-size:12px;font-weight:600;color:var(--soft)}
+label select,label input{font-weight:500;color:var(--ink)}
+.line{height:39px;width:1px;background:var(--line);margin:0 3px}
+#editor{margin-top:10px;background:#fff9e8}
+#alert{margin:12px 0;color:#a22b19;font-weight:600}
+.boards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:16px 0}
+.card{overflow:hidden}
+.cardtop{padding:13px 17px;gap:9px}
+.cardtop select{border:none;font-size:17px;font-weight:700;padding:2px 0;max-width:62%;height:34px}
+.badge{font:700 13px var(--mono);padding:6px 8px;border-radius:7px;background:#e2efff;color:#154d95}
+.card+.card .badge{background:#d2f4e3;color:#145943}
+.status{font-size:12px;margin-left:auto;color:#04694a;white-space:nowrap}
+.status.bad{color:#bf3931}
+canvas{width:100%;display:block;aspect-ratio:1.85;background:#112330;touch-action:pan-y}
+.card canvas.editing{cursor:crosshair}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);padding:13px 0;gap:0}
+.stats div{padding-left:16px;border-left:1px solid var(--line)}
+.stats div:first-child{border:none}
+.stats small{font-size:12px;display:block;color:var(--soft)}
+.stats b{display:block;font:600 21px/1.4 var(--mono)}
+.stats b span{font-size:13px;font-weight:400;color:var(--soft)}
+.rank{padding:8px 16px;border-top:1px solid #e4eae8;font-size:12px;color:var(--soft)}
+.rank span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.playbar{padding:13px 17px;gap:9px}
+#play{min-width:87px}
+#time{flex:1;min-width:60px;border:none;padding:0;accent-color:var(--green)}
+#tick{min-width:88px;text-align:center}
+.under{color:var(--soft);font-size:12px;padding:11px 3px}
+.insight{padding:13px 18px;background:#e4f3ea;border-color:#c3e1d2;font-size:14px;align-items:baseline}
+.insight span{color:#006945;font-weight:bold;white-space:nowrap}
+.insight p{margin:0;color:#254b43}
+details{padding:16px;margin-top:14px}
+summary{cursor:pointer;font-weight:600}
+.overflow{overflow:auto;max-height:400px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:14px auto;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead,th{background:#f0f5f1}
+footer.wrap{padding-top:32px;padding-bottom:26px;color:var(--soft);font-size:12px}
+#data,#guide{max-width:905px;margin:30px auto}
+article{padding:24px 32px;margin-top:18px}
+article p{margin:7px 0 19px;line-height:1.9;color:#425760}
+article h2{font-size:21px;margin-top:28px}
+article h2:first-child{margin-top:0}
+a{color:var(--green)}
+@media(max-width:1030px){.line,.tag{display:none}.toolbar{justify-content:flex-start}.wrap{padding:0 18px}.cardtop select{font-size:15px}.cardtop{padding:11px}.stats div{padding-left:10px}.stats b{font-size:17px}.rank{padding:7px 10px}}
+@media(max-width:800px){.boards{grid-template-columns:1fr;gap:13px}.title,.under{align-items:flex-start;flex-direction:column;gap:10px}.mast{height:auto;flex-wrap:wrap;padding-top:13px;gap:9px}.mast strong{font-size:22px}nav{height:45px;gap:12px}.title{margin-top:17px}.toolbar,#editor{padding:12px;gap:9px}.wrap{padding-left:12px;padding-right:12px}.playbar{flex-wrap:wrap;position:sticky;bottom:7px;box-shadow:0 2px 20px #10233217;gap:5px;padding:9px}#time{order:6;flex-basis:100%;height:19px}#speed{margin-left:auto;width:63px;padding:3px}#tick{font-size:12px;min-width:65px}.stats b{font-size:18px}article{padding:16px}.legend{gap:8px}.insight{align-items:flex-start}.stats{padding:9px 0}.cardtop{gap:5px}.cardtop select{max-width:56%}}
+.actions{flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header><div class="wrap mast"><strong><svg viewBox="0 0 36 36" width="33" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#16362e"/><path d="M8 24h5q5 0 5-6t5-6h5" fill="none" stroke="#85f3c8" stroke-width="3"/><circle cx="8" cy="24" r="3" fill="#85f3c8"/><circle cx="28" cy="12" r="3" fill="#ffd287"/></svg>PathFlow</strong>
+<nav><button data-tab="lab" class="active">互動模擬</button><button data-tab="data">研究結果</button><button data-tab="guide">方法與操作</button></nav>
+<span class="tag">MAPF &nbsp;/&nbsp; LAB 01</span></div></header>
+<main class="wrap">
+<section id="lab">
+<div class="title"><div><h1>同一張地圖，誰先走？</h1><p>切換規劃順序，觀察每個 NPC 如何等待、繞路與抵達。</p></div>
+<div class="actions">
+<button id="load">匯入地圖或回放</button><input id="file" type="file" accept=".map,.scen,.json" multiple hidden>
+<button id="save">匯出 JSON ↓</button></div></div>
+<div class="panel toolbar">
+<label>場景<select id="scene"><option value="depot">雙向貨站</option><option value="bay">單側避車格</option><option value="middle">中央避車格</option><option value="cross">十字路口</option><option value="doors">雙門分流</option><option value="open">空曠平地</option><option value="random">隨機障礙</option><option value="custom" disabled>自訂地圖</option></select></label>
+<label>NPC 數<input id="count" type="number" min="1" max="500" value="16"></label>
+<label>亂數種子<input id="seed" type="number" min="1" max="2147483647" value="42"></label>
+<button id="run" class="solid">重新規劃</button>
+<label>步數上限<select id="limit"><option>256</option><option>512</option></select></label>
+<label>顯示圖層<select id="layer"><option value="route">規劃路徑</option><option value="traffic">佔用時間</option><option value="waits">停等熱圖</option><option value="hits">原始衝突</option><option value="demand">預測需求</option><option value="d">岔路距離</option><option value="degree">相鄰格數</option><option value="none">僅顯示 NPC</option></select></label>
+<label>追蹤<select id="focus"><option value="-1">全部 NPC</option></select></label>
+<button id="edit">編輯地圖</button>
+</div>
+<div id="editor" class="panel" hidden>
+<label>點擊任一側地圖<select id="pen"><option value="wall">增減障礙</option><option value="start">移動起點</option><option value="goal">移動終點</option></select></label>
+<label>NPC<select id="who"></select></label>
+<label>寬<input id="width" type="number" min="2" max="64" value="21"></label>
+<label>高<input id="height" type="number" min="2" max="64" value="13"></label>
+<button id="blank">建立空白地圖</button><button id="undo">撤銷</button><button id="finish" class="solid">完成編輯</button>
+</div>
+<div id="alert" role="alert" hidden></div>
+<div class="boards" id="boards"></div>
+<div class="panel playbar">
+<button id="reset" title="回到起點" aria-label="回到起點">↺</button><button id="play" class="solid">▶ 播放</button>
+<button id="step" title="前進一步" aria-label="前進一步">▸│</button>
+<span id="tick"></span><input type="range" aria-label="時間步" min="0" value="0" max="1" id="time">
+<select id="speed" aria-label="播放速度"><option value=".5">0.5×</option><option selected value="1">1×</option><option value="2">2×</option><option value="5">5×</option></select>
+</div>
+<div class="under"><div class="legend"><span>● 移動中</span><span>◎ 目的地</span><span>◉ 等待</span><span>■ 障礙</span></div><span id="key"></span></div>
+<div class="panel insight"><span>觀察</span><p id="note"></p></div>
+<details><summary>查看 NPC 規劃順序與各自抵達時間</summary><div class="overflow"><table id="agentTable"></table></div></details>
+</section>
+<section id="data" hidden><h1>從走廊到公開地圖</h1><div id="findings"></div></section>
+<section id="guide" hidden><h1>如何重現一次會車</h1>
+<article><h2>01　把避車格移到中間</h2>
+<p>選「單側避車格」，左側設固定順序，右側設岔路遠者優先。藍方從左出發，橘方從右出發。前者如果先佔走廊，後者來不及進避車格。按「前進一步」觀察右側的避讓。失敗側只畫已經排好的路徑，紅叉標出無法規劃者的起點。</p>
+<p>切換「中央避車格」，兩種順序都會失敗。兩人聯合規劃仍有解。左方先等一步，右方進入中央格後往上讓路，左方即可通過。這說明一旦先規劃者的路徑不能改，換順序能解決的情形有限。</p>
+<h2>02　讀懂畫面</h2><p>每步可上下左右或等待。相同時間不能同格，兩人不能同一步交換位置。抵達那一步仍佔格，下一步移除。完工時間取最晚抵達，平均延遲包含等待與繞路。兩者的單位都是時間步。選擇追蹤對象或點擊角色可聚焦該 NPC。時間軸可拖動，空白鍵播放或暫停，方向鍵逐步移動。</p>
+<p>「各自走最短路」會顯示未協調的軌跡，紅色標示衝突。原始衝突熱圖統計獨立路徑的同格及交換次數，交換計在後檢查者抵達格。佔用、停等圖層使用實際排出的路徑，包含失敗案例的部分路徑。兩側共用色階，游標移到格上可讀數值。</p>
+<h2>03　優先權與資料</h2><p>從所有可往至少三個方向移動的格子同時做 BFS，D 是起點到最近岔路的距離。C 是獨立最短路徑上的平均通行需求，L 是獨立路徑長度。每個特徵在同一情境內縮放至 0–1，混合排序用 5D + 3C + 2L。同分維持原順序。正式數據使用 C++，此頁使用另行核對的 JavaScript 實作。</p>
+<p>選取一份 Moving AI 的 .map 與配對的 .scen 即可載入前 N 名。也可以打開 C++ 匯出的 JSON 或此頁匯出的雙欄 JSON，程式會依照地圖、起終點、策略與種子重新驗算。僅處理本機檔案。自訂或隨機地圖可能無解，最多 64 × 64 格、500 名 NPC，可選 256 或 512 步。</p>
+<h2>04　延伸閱讀</h2>
+<p><a href="https://arxiv.org/abs/1906.08291">Stern et al. · MAPF 定義</a>　<a href="https://www.davidsilver.uk/wp-content/uploads/2020/03/coop-path-AIIDE.pdf">Silver · Cooperative Pathfinding</a>　<a href="https://www.movingai.com/benchmarks/mapf.html">Moving AI Lab · 基準資料</a></p>
+</article></section>
+</main>
+<footer class="wrap">PathFlow &nbsp; / &nbsp; 多代理人路徑搜尋研究　·　四向移動　·　抵達後消失　·　本機執行</footer>
+<script>/* PathFlow interactive solver. Same indexing, time model and tie-break as C++.
+   The actual experiment always uses the native executable. */
+'use strict';
+function simulate(rows, tasks, strategy, seed=42, limit=256) {
+  const w=rows[0].length, h=rows.length, n=w*h;
+  const grid=rows.join(''), k=tasks.length;
+  if (!k || k>500 || !w || !h || w>64 || h>64 || rows.some(s=>s.length!==w || /[^.#]/.test(s)))
+    throw Error('請用 1–64 格的矩形地圖與 1–500 名 NPC。');
+  const free=v=>Number.isInteger(v) && grid[v]==='.';
+  for (const j of [0,1]) {
+    const cells=tasks.map(t=>t[j]);
+    if (!cells.every(free) || new Set(cells).size!==k) throw Error('起點和終點須在道路上，同類端點不可重複。');
+  }
+  const adj=Array.from(grid,(_,u)=>free(u)?
+    [u-w,u%w<w-1?u+1:-1,u+w,u%w?u-1:-1].filter(free):[]);
+  const q=[], d=new Int32Array(n).fill(-1);
+  for (let i=0;i<n;i++) if(adj[i].length>=3) {q.push(i);d[i]=0;}
+  for(let i=0;i<q.length;i++) for(const v of adj[q[i]]) if (d[v]===-1) {
+    d[v]=d[q[i]]+1;q.push(v);
+  }
+  const size=grid.split('.').length-1;
+  for(let i=0;i<n;i++) if(d[i]===-1 && free(i)) d[i]=size;
+  const incoming=new Int32Array(n*(limit+1)).fill(-1);
+  const parent=new Int32Array(incoming.length), seen=new Int32Array(incoming.length);
+  let stamp=0, failure='';
+  function astar([start,end],timed) {
+    stamp++;
+    let cut=false;
+    const dist=timed?null:new Int32Array(n).fill(1e9);
+    const heap=[];
+    // The numeric key is ((f * (n+1) + h) * n + cell).
+    function push(v,t,prev) {
+      const id=timed?t*n+v:v;
+      if(timed?seen[id]===stamp:dist[v]<=t) return;
+      if(!timed) dist[v]=t;
+      seen[id]=stamp;parent[id]=prev;
+      const h=Math.abs(v%w-end%w)+Math.abs(Math.floor(v/w)-Math.floor(end/w));
+      const key=((t+h)*(n+1)+h)*n+v;
+      let i=heap.length;
+      while(i>0 && heap[(i-1)>>1]>key) {heap[i]=heap[(i-1)>>1];i=(i-1)>>1;}
+      heap[i]=key;
+    }
+    function pop() {
+      const top=heap[0],last=heap.pop();
+      if(heap.length) {
+        let i=0;
+        while(2*i+1<heap.length) {
+          let j=2*i+1;
+          if(j+1<heap.length&&heap[j+1]<heap[j]) j++;
+          if(heap[j]>=last) break;
+          heap[i]=heap[j];i=j;
+        }
+        heap[i]=last;
+      }
+      return top;
+    }
+    push(start,0,-1);
+    while(heap.length) {
+      const key=pop(), u=key%n, z=Math.floor(key/n), t=Math.floor(z/(n+1))-z%(n+1);
+      if(!timed && dist[u]!==t) continue;
+      const id=timed?t*n+u:u;
+      if(u===end) {
+        const path=[];
+        for(let j=id;j!==-1;j=parent[j]) path.push(j%n);
+        return path.reverse();
+      }
+      if(timed && t===limit) {cut=true;continue;}
+      const off=(t+1)*n;
+      for(const v of adj[u]) {
+        if(timed && (incoming[off+v]>=0 || incoming[off+u]===v)) continue;
+        push(v,t+1,id);
+      }
+      if(timed && incoming[off+u]<0) push(u,t+1,id);
+    }
+    failure=timed?(cut?'horizon':'reservation'):'unreachable';
+    return [];
+  }
+  const raw=tasks.map(a=>astar(a,false));
+  const demand=new Int32Array(n), waits=new Int32Array(n), traffic=new Int32Array(n);
+  const hits=new Int32Array(n), conflicts=[], occupied=new Map(), edges=new Map();
+  for(const p of raw) p.forEach((v,t)=>{
+    demand[v]++;
+    const id=t*n+v, occ=occupied.get(id)||0;
+    occupied.set(id,occ+1);
+    if(occ) {hits[v]+=occ;conflicts.push({v,t,count:occ});}
+    if(t) {
+      const u=p[t-1], opp=edges.get(id*n+u)||0, move=(t*n+u)*n+v;
+      if(opp) {hits[v]+=opp;conflicts.push({v,t,count:opp});}
+      edges.set(move,(edges.get(move)||0)+1);
+    }
+  });
+  const order=tasks.map((_,i)=>i);
+  const result={grid:rows,tasks,strategy,seed,limit,order,raw,paths:tasks.map(()=>[]),
+    d,demand,hits,conflicts,traffic,waits,status:'ok',failed:-1};
+  if(failure) return {...result,status:'unreachable',failed:raw.findIndex(p=>!p.length)};
+  if(strategy==='independent') {
+    result.paths=raw;
+    if(conflicts.length) result.status='conflict';
+  } else {
+    if(strategy==='random') {
+      let x=seed|0;
+      for(let i=k-1;i>0;--i) {
+        x^=x<<13;x^=x>>>17;x^=x<<5;
+        const j=(x>>>0)%(i+1);
+        [order[i],order[j]]=[order[j],order[i]];
+      }
+    } else {
+      const scores=order.map(()=>0);
+      function add(values,weight) {
+        const low=Math.min(...values), span=Math.max(...values)-low;
+        if(span>0) values.forEach((v,i)=>scores[i]+=weight*((v-low)/span));
+      }
+      const name=({topology:'d',longest:'l',shortest:'s',fixed:''})[strategy]??strategy;
+      if(name.includes('d') || name==='near') add(tasks.map(t=>d[t[0]]),name==='near'?-5:5);
+      if(name.includes('c')) add(raw.map(p=>p.reduce((s,v)=>s+demand[v],0)/p.length),3);
+      if(name.includes('l') || name==='s') add(raw.map(p=>p.length-1),name==='s'?-2:2);
+      order.sort((a,b)=>scores[b]-scores[a]||a-b);
+    }
+    for(const i of order) {
+      const path=astar(tasks[i],true);
+      if(!path.length) {result.status=failure;result.failed=i;break;}
+      path.forEach((v,t)=>incoming[t*n+v]=t?path[t-1]:v);
+      result.paths[i]=path;
+    }
+  }
+  let wait=0, time=0, total=0;
+  result.paths.forEach(p=>{
+    time=Math.max(time,p.length-1);total+=Math.max(0,p.length-1);
+    p.forEach((v,t)=>{traffic[v]++;if(t&&p[t-1]===v){wait++;waits[v]++;}});
+  });
+  result.duration=time;
+  if(result.status==='ok') Object.assign(result,{makespan:time,soc:total,avg_wait:wait/k,
+    avg_delay:(total-raw.reduce((s,p)=>s+p.length-1,0))/k});
+  return result;
+}
+if(typeof module!=='undefined') module.exports=simulate;
+</script>
+<script>'use strict';
+function scene(key, count, seed) {
+  if(key==='bay'||key==='middle') {
+    const rows=[key==='bay'?'#.###':'##.##','.....'];
+    return {rows,tasks:[[5,9],[9,5]]};
+  }
+  let x=seed|0;
+  function random(n) {x^=x<<13;x^=x>>>17;x^=x<<5;return (x>>>0)%n;}
+  function shuffle(a) {
+    for(let i=a.length-1;i>0;--i) {
+      let j=random(i+1); [a[i],a[j]]=[a[j],a[i]];
+    }
+    return a;
+  }
+  const w=count<=40?21:32,h=count<=40?13:32;
+  const mx=w>>1, my=h>>1;
+  const rows=Array.from({length:h},(_,y)=>Array.from({length:w},(_,i)=>{
+    const a=Math.abs(i-mx), b=Math.abs(y-my);
+    if(key==='depot') {
+      if(a===5 && b!==3 && b!==0) return '#';
+      if(a<=2 && b===2 || a===2 && b===1 || a===8 && b>=2 && b<=4) return '#';
+    }
+    if(key==='cross' && (a>2 && b>2)) return '#';
+    if(key==='doors' && i===mx && b!==Math.floor(h/4)) return '#';
+    if(key==='random' && random(100)<16) return '#';
+    return '.';
+  }).join(''));
+  const open=Array.from(rows.join(''),(c,i)=>c==='.'?i:-1).filter(i=>i>=0);
+  if(count>open.length) throw Error('道路不足，請減少 NPC 數量或改用其他地圖。');
+  let starts=shuffle(open.slice()).slice(0,count);
+  if(key==='depot' || key==='doors') {
+    const left=shuffle(open.filter(v=>v%w<mx-2));
+    const right=shuffle(open.filter(v=>v%w>mx+2));
+    if(left.length>=Math.ceil(count/2) && right.length>=Math.ceil(count/2))
+      starts=starts.map((_,i)=>i%2?right.pop():left.pop());
+  }
+  let goals=shuffle(open.slice()).slice(0,count);
+  if(key==='depot'||key==='doors'||key==='cross') {
+    goals=starts.map(v=>w*h-1-v);
+    if(goals.some(v=>rows.join('')[v]!=='.')) goals=shuffle(open.slice()).slice(0,count);
+  }
+  return {rows,tasks:starts.map((v,i)=>[v,goals[i]])};
+}
+if(typeof module!=='undefined') module.exports=scene;
+</script>
+<script>/* Moving AI Lab, ODC-By 1.0. See docs/data.md */
+const published={"grid":["################################","#...................#....#......","#...................#....#......","#...................#....#......","#...................#....#......","#....######....######....######.","#.........#.....................","#.........#.....................","#.........#.....................","#.........#.....................","################....#....#######","#...................#....#......","#...................#....#......","#...................#....#......","#...................#....#......","#....#####################....#.","#.............................#.","#.............................#.","#.............................#.","#.............................#.","#....################....#######","#.........#....#.........#......","#.........#....#.........#......","#.........#....#.........#......","#.........#....#.........#......","#....#....#....################.","#....#....#.....................","#....#....#.....................","#....#....#.....................","#....#....#.....................","######....################....#.","#.............................#."],"tasks":{"3":[[917,839],[585,239],[614,439],[408,358],[987,705],[986,851],[904,518],[356,623],[457,586],[754,263],[770,955],[527,214],[624,379],[686,295],[584,112],[172,55],[867,543],[991,267],[115,61],[212,945],[626,547],[158,85],[253,459],[707,596],[1005,415],[312,731],[106,849],[120,589],[846,630],[440,725],[516,173],[679,804],[763,276],[279,161],[361,162],[557,204],[462,257],[685,228],[127,966],[548,258],[260,612],[246,577],[564,156],[68,45],[752,811],[139,601],[617,932],[944,515],[907,675],[750,581],[302,359],[1000,77],[90,988],[610,911],[931,217],[604,994],[556,304],[103,580],[455,771],[726,676],[199,678],[108,773],[425,940],[44,692],[430,232],[937,385],[948,993],[789,549],[558,720],[635,306],[138,471],[583,373],[1004,538],[728,53],[287,201],[847,70],[297,375],[254,155],[381,198],[833,463],[134,1016],[797,903],[868,924],[50,884],[765,245],[902,97],[607,238],[474,285],[910,757],[75,62],[1013,634],[857,453],[315,859],[481,470],[775,876],[784,621],[305,622],[636,891],[371,275],[290,889]],"7":[[860,726],[381,586],[91,212],[337,514],[92,291],[607,477],[674,624],[147,741],[839,802],[371,219],[420,927],[248,476],[244,861],[193,1001],[395,413],[732,138],[991,54],[362,247],[376,215],[713,573],[948,643],[392,546],[1019,35],[680,367],[363,555],[1012,454],[451,208],[263,253],[113,46],[360,700],[743,108],[677,267],[427,238],[73,311],[294,69],[767,967],[40,846],[122,273],[858,790],[868,903],[359,159],[393,744],[619,278],[388,611],[583,355],[343,385],[879,1013],[401,959],[1020,483],[585,132],[626,471],[161,509],[218,848],[904,759],[140,781],[402,205],[621,396],[341,88],[618,902],[59,264],[916,70],[200,797],[745,118],[784,465],[922,268],[206,55],[85,570],[932,245],[1006,703],[43,615],[935,950],[229,125],[791,773],[831,137],[685,885],[915,944],[338,117],[434,549],[373,511],[912,531],[285,111],[789,309],[1005,867],[65,777],[634,42],[590,254],[834,642],[623,859],[556,183],[564,941],[150,561],[223,598],[627,272],[779,717],[675,794],[854,220],[239,375],[318,900],[694,47],[535,515]]},"stats":{"c":{"strategy":"c","n":"500","success":"485","rate":"0.970000","median_ms":"5.243464","p95_ms":"305.150068","makespan":"","soc":"","avg_wait":"","avg_delay":"","p95_delay":"","expanded":""},"cl":{"strategy":"cl","n":"500","success":"493","rate":"0.986000","median_ms":"5.137174","p95_ms":"259.327323","makespan":"","soc":"","avg_wait":"","avg_delay":"","p95_delay":"","expanded":""},"dc":{"strategy":"dc","n":"500","success":"488","rate":"0.976000","median_ms":"4.593949","p95_ms":"275.263578","makespan":"","soc":"","avg_wait":"","avg_delay":"","p95_delay":"","expanded":""},"dcl":{"strategy":"dcl","n":"500","success":"491","rate":"0.982000","median_ms":"5.552326","p95_ms":"244.691266","makespan":"","soc":"","avg_wait":"","avg_delay":"","p95_delay":"","expanded":""},"dl":{"strategy":"dl","n":"500","success":"491","rate":"0.982000","median_ms":"5.322073","p95_ms":"224.452370","makespan":"","soc":"","avg_wait":"","avg_delay":"","p95_delay":"","expanded":""},"fixed":{"strategy":"fixed","n":"500","success":"492","rate":"0.984000","median_ms":"5.154200","p95_ms":"248.796704","makespan":"68.070664","soc":"1065.565310","avg_wait":"0.420343","avg_delay":"0.946338","p95_delay":"5.231263","expanded":"55553.753747"},"longest":{"strategy":"longest","n":"500","success":"492","rate":"0.984000","median_ms":"5.006080","p95_ms":"219.231521","makespan":"64.250535","soc":"1054.931478","avg_wait":"0.233683","avg_delay":"0.708801","p95_delay":"3.149893","expanded":"52449.563169"},"random":{"strategy":"random","n":"500","success":"491","rate":"0.982000","median_ms":"4.935529","p95_ms":"283.111906","makespan":"67.631692","soc":"1062.961456","avg_wait":"0.385782","avg_delay":"0.936231","p95_delay":"4.935760","expanded":"54702.280514"},"shortest":{"strategy":"shortest","n":"500","success":"479","rate":"0.958000","median_ms":"5.047499","p95_ms":"372.603485","makespan":"71.995717","soc":"1085.214133","avg_wait":"0.706060","avg_delay":"1.317537","p95_delay":"7.171306","expanded":"63132.693790"},"topology":{"strategy":"topology","n":"500","success":"491","rate":"0.982000","median_ms":"4.769900","p95_ms":"264.566721","makespan":"68.582441","soc":"1070.605996","avg_wait":"0.473683","avg_delay":"0.989143","p95_delay":"5.640257","expanded":"58968.171306"}}};
+</script>
+<script>'use strict';
+const $=id=>document.getElementById(id);
+const names={fixed:'固定順序',topology:'岔路遠者優先',random:'隨機排序',shortest:'短程優先',
+  longest:'長程優先',near:'岔路近者優先',c:'需求高者優先',dc:'岔路＋需求',dl:'岔路＋路長',
+  cl:'需求＋路長',dcl:'三特徵混合',independent:'各自走最短路'};
+const errors={unreachable:'起終點不連通',reservation:'受預約阻擋',horizon:'超過步數上限',conflict:'路徑有衝突'};
+const colors=['#64bcff','#ffc064','#64eabe','#fa8b98','#ddd2ff','#eced80','#71e8f1','#fab2df'];
+const lineColor=i=>colors[i%colors.length];
+let rows=[],tasks=[],runs=[],tick=0,maxT=0,playing=false,timer,editing=false,historyStack=[],activeSeed=42;
+const panels=[0,1].map(j=>{
+  const el=document.createElement('div');el.className='panel card';
+  el.innerHTML='<div class="cardtop"><span class="badge">'+(j?'B':'A')+'</span>'+
+    '<select aria-label="'+(j?'右':'左')+'側策略">'+Object.entries(names).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+
+    '</select><span class="status"></span></div><canvas aria-label="NPC 路徑地圖"></canvas><div class="stats"></div><div class="rank"></div>';
+  $('boards').appendChild(el);
+  const sel=el.querySelector('select'), canvas=el.querySelector('canvas');
+  sel.value=j?'topology':'fixed';
+  sel.onchange=()=>calculate();
+  canvas.onclick=e=>guard(()=>clickCell(j,locate(j,e)));
+  canvas.onpointermove=e=>{
+    const v=locate(j,e), w=rows[0].length, data=layerValues(runs[j]);
+    canvas.title=v<0?'':('('+v%w+', '+Math.floor(v/w)+')　'+(data?'數值 '+data[v]:'點擊角色以追蹤'));
+  };
+  return {el,sel,canvas};
+});
+function guard(fn) {
+  $('alert').hidden=true;
+  try {fn();} catch(error) {pause();$('alert').textContent=error.message;$('alert').hidden=false;}
+}
+function number(id) {
+  const e=$(id);
+  if(!e.value || !e.checkValidity()) throw Error('請將「'+e.parentNode.firstChild.textContent+'」設為 '+e.min+' 到 '+e.max+' 的整數。');
+  return Number(e.value);
+}
+function loadScene() {
+  const key=$('scene').value;
+  if(key==='custom') {
+    const seed=number('seed');
+    const n=number('count');
+    let next=tasks.slice(0,n);
+    if(n>tasks.length) {
+      const cells=Array.from(rows.join(''),(v,i)=>v==='.'?i:-1).filter(i=>i>=0);
+      if(n>cells.length) throw Error('可行走的格數不足。');
+      const pick=j=>cells.filter(x=>!tasks.some(a=>x===a[j]));
+      const starts=pick(0),goals=pick(1).reverse();
+      for(let i=0;i<n-tasks.length;i++) next.push([starts[i],goals[i]]);
+    }
+    return setCase(rows,next,seed);
+  }
+  const seed=number('seed'), n=['bay','middle'].includes(key)?2:number('count');
+  const s=scene(key,n,seed);setCase(s.rows,s.tasks,seed);
+}
+function setCase(grid,agents,seed,custom=false) {
+  if(custom) $('scene').value='custom';
+  rows=grid;tasks=agents;activeSeed=seed;
+  $('count').value=tasks.length;$('seed').value=seed;
+  $('count').disabled=['bay','middle'].includes($('scene').value);
+  $('width').value=rows[0].length;$('height').value=rows.length;
+  const choices=tasks.map((_,i)=>'<option value="'+i+'">NPC '+(i+1)+'</option>').join('');
+  const last=Number($('who').value);
+  $('focus').innerHTML='<option value="-1">全部 NPC</option>'+choices;
+  $('who').innerHTML=choices;$('who').value=Math.min(last,agents.length-1);
+  calculate();
+}
+function calculate() {
+  pause();tick=0;
+  runs=panels.map(p=>simulate(rows,tasks,p.sel.value,activeSeed,Number($('limit').value)));
+  maxT=Math.max(0,...runs.map(r=>r.duration||0));
+  $('time').max=maxT;$('time').disabled=!maxT;
+  runs.forEach((r,j)=>{
+    const el=panels[j].el,status=el.querySelector('.status');
+    status.textContent=r.status==='ok'?'● 全部可達':errors[r.status];
+    status.className='status'+(r.status==='ok'?'':' bad');
+    const displays=[['已規劃',r.paths.filter(p=>p.length).length+'<span> / '+tasks.length+'</span>'],
+       ['完工步數',r.makespan],['平均等待',r.avg_wait?.toFixed(2)],['平均延遲',r.avg_delay?.toFixed(2)]];
+    el.querySelector('.stats').innerHTML=displays.map(([k,v])=>'<div><small>'+k+'</small><b>'+(v??'—')+'</b></div>').join('');
+    const rank=r.strategy==='independent'?'各自搜尋，沒有預約':r.status==='unreachable'?'地圖不連通':
+        r.order.slice(0,12).map(i=>i+1).join(' → ')+(r.order.length>12?' …':'');
+    el.querySelector('.rank').innerHTML='排序 <span>'+rank+'</span><b class="progress"></b>';
+  });
+  const a=runs[0],b=runs[1];
+  let message='';
+  if(a.status==='ok'&&b.status==='ok') {
+    const delta=b.avg_delay-a.avg_delay;
+    message=Math.abs(delta)<1e-8?'兩側平均延遲相同。試試「單側避車格」，看看順序何時會改變成敗。':
+      '相較於 A，B 每名 NPC 平均'+(delta>0?'多花':'少花')+' '+Math.abs(delta).toFixed(2)+' 步。延遲包含停等和繞路。';
+  } else {
+    message=runs.map((r,j)=>r.status==='ok'?'':(j?'B':'A')+' 側'+(r.failed>=0?'的 NPC '+(r.failed+1):'')+errors[r.status]+'。').join('');
+    message+=$('scene').value==='middle'?'中央避車格有聯合解，兩種固定排序都可能失敗。':'失敗側僅展示已排定的路徑，不能當成完整解。';
+  }
+  if(a.status!=='unreachable') message+=' 獨立最短路徑共有 '+a.conflicts.reduce((s,c)=>s+c.count,0)+' 次兩兩衝突。';
+  $('note').textContent=message;
+  $('agentTable').innerHTML='<thead><tr><th>NPC</th><th>單走步數</th><th>距岔路</th><th>A 順位</th><th>B 順位</th><th>A 抵達</th><th>B 抵達</th></tr></thead><tbody>'+
+    tasks.map(([v],i)=>'<tr>'+[i+1,a.raw[i].length?a.raw[i].length-1:'—',a.d[v],...runs.map(r=>r.strategy==='independent'||r.status==='unreachable'?'—':r.order.indexOf(i)+1),
+      ...runs.map(r=>r.paths[i].length?r.paths[i].length-1:'—')].map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody>';
+  draw();
+}
+function layerValues(r) {
+  if(!r) return null;
+  const key=$('layer').value;
+  if(key==='degree') {
+    const w=rows[0].length,g=rows.join('');
+    return Array.from(g,(c,i)=>c!=='.'?0:[i-w,i+w,i%w?i-1:-1,i%w<w-1?i+1:-1].filter(v=>g[v]==='.').length);
+  }
+  return ['waits','hits','traffic','demand','d'].includes(key)?r[key]:null;
+}
+function geometry(canvas) {
+  const w=rows[0].length,h=rows.length,width=canvas.clientWidth,height=canvas.clientHeight;
+  const s=Math.min((width-22)/w,(height-22)/h);
+  return {w,h,width,height,s,ox:(width-w*s)/2,oy:(height-h*s)/2};
+}
+function locate(j,e) {
+  const cv=panels[j].canvas, b=cv.getBoundingClientRect(),{ox,oy,s,w,h}=geometry(cv);
+  let x=Math.floor((e.clientX-b.left-ox)/s),y=Math.floor((e.clientY-b.top-oy)/s);
+  return x<0||x>=w||y<0||y>=h?-1:y*w+x;
+}
+function draw() {
+  if($('lab').hidden || !runs.length) return;
+  $('tick').textContent='T '+tick+' / '+maxT;$('time').value=tick;
+  const focus=Number($('focus').value), layers=runs.map(layerValues);
+  const peak=layers[0]?Math.max(0,...layers[0],...layers[1]):0;
+  $('key').textContent=layers[0]?'低 0　▁ ▃ ▅ ▇　高 '+peak+'　·　兩側共用色階':'點擊角色以追蹤　·　空白鍵播放';
+  runs.forEach((r,j)=>{
+    const cv=panels[j].canvas, ctx=cv.getContext('2d'), {w,width,height,s,ox,oy}=geometry(cv);
+    if(width<=22 || height<=22) return;
+    const ratio=Math.min(3,window.devicePixelRatio||1);
+    if(cv.width!==Math.round(width*ratio)||cv.height!==Math.round(height*ratio)) {
+      cv.width=Math.round(width*ratio);cv.height=Math.round(height*ratio);
+    }
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    const xy=v=>[ox+(v%w+.5)*s,oy+(Math.floor(v/w)+.5)*s];
+    const layer=layers[j];
+    ctx.fillStyle='#10212d';ctx.fillRect(0,0,width,height);
+    const gap=Math.min(1,s*.05);
+    Array.from(rows.join('')).forEach((c,i)=>{
+      const [x,y]=xy(i), z=layer&&peak?layer[i]/peak:0;
+      ctx.fillStyle=c==='#'?'#516474':z?'hsl('+(172-145*z)+' 62% '+(21+40*z)+'%)':'#192f3e';
+      ctx.beginPath();ctx.roundRect(x-s/2+gap/2,y-s/2+gap/2,s-gap,s-gap,Math.min(3,s*.1));ctx.fill();
+      if(c==='#'&&s>11) {
+        ctx.fillStyle='#70808c';ctx.fillRect(x-s*.34,y-s*.39,s*.68,1);
+      }
+      if(layer&&s>=25&&c==='.'&&layer[i]>0) {
+        ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='11px monospace';ctx.fillText(layer[i],x,y+4);
+      }
+    });
+    function circle(v,radius,color,fill=true,lw=1.5) {
+      const [x,y]=xy(v);
+      ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);
+      if(fill){ctx.fillStyle=color;ctx.fill();}else{ctx.strokeStyle=color;ctx.lineWidth=lw;ctx.stroke();}
+    }
+    const route=$('layer').value==='route';
+    ctx.lineJoin='round';ctx.lineCap='round';
+    tasks.forEach((a,i)=>{
+      if(focus!==-1 && i!==focus) return;
+      const p=r.paths[i],color=lineColor(i);
+      if(route && p.length>tick) {
+        ctx.beginPath();ctx.moveTo(...xy(p[tick]));
+        for(let t=tick+1;t<p.length;t++)ctx.lineTo(...xy(p[t]));
+        ctx.globalAlpha=focus===i?.98:tasks.length>25?.26:.5;
+        ctx.lineWidth=Math.max(1,Math.min(s*.13,3));ctx.strokeStyle=color;
+        ctx.setLineDash([s*.22,s*.18]);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+      }
+      if(!layer && (tick<p.length || !p.length || editing || focus===i)) {
+        circle(a[1],s*.29,color,false,Math.min(2,s*.07));circle(a[1],s*.085,color);
+      }
+    });
+    const index=tasks.map((_,i)=>i).sort((a,b)=>(a===focus)-(b===focus));
+    for(const i of index) {
+      const p=r.paths[i], v=editing?tasks[i][0]:p[tick];
+      if(v===undefined) continue;
+      ctx.globalAlpha=focus!==-1&&focus!==i?.23:layer&&focus!==i?.48:1;
+      const [x,y]=xy(v),rad=Math.min(21,s*.385);
+      circle(v,rad+1,'#0d1923');circle(v,rad,lineColor(i));
+      if(s>=15) {
+        ctx.fillStyle='#10212d';ctx.font='700 '+Math.min(16,s*(i>98?.32:.43))+'px monospace';
+        ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(i+1,x,y+.5);ctx.textBaseline='alphabetic';
+      }
+      if(!editing&&p[tick+1]===v) circle(v,rad+2,'white',false,1.4);
+      ctx.globalAlpha=1;
+    }
+    if(r.failed>=0) {
+      const [x,y]=xy(tasks[r.failed][0]),a=Math.min(15,s*.3);
+      ctx.strokeStyle='#ff6a6a';ctx.lineWidth=3;ctx.beginPath();
+      ctx.moveTo(x-a,y-a);ctx.lineTo(x+a,y+a);ctx.moveTo(x+a,y-a);ctx.lineTo(x-a,y+a);ctx.stroke();
+    }
+    if(r.status==='conflict') for(const hit of r.conflicts)
+      if(hit.t===tick) circle(hit.v,s*.46,'#ff5353',false,3);
+    panels[j].el.querySelector('.progress').textContent='抵達 '+r.paths.filter(p=>p.length&&p.length<=tick+1).length+' / '+tasks.length;
+  });
+}
+function pause(){playing=false;clearInterval(timer);$('play').textContent='▶ 播放';}
+function jump(t){tick=Math.min(maxT,Math.max(0,t));draw();if(tick===maxT)pause();}
+function play(){
+  if(editing) toggleEdit();
+  if(playing||!maxT) return pause();
+  if(tick===maxT) jump(0);
+  playing=true;$('play').textContent='Ⅱ 暫停';
+  timer=setInterval(()=>jump(tick+1),430/Number($('speed').value));
+}
+function toggleEdit(){
+  pause();editing=!editing;$('editor').hidden=!editing;$('edit').textContent=editing?'關閉編輯':'編輯地圖';
+  panels.forEach(p=>p.canvas.classList.toggle('editing',editing));
+  if(editing){historyStack=[];$('layer').value='route';$('focus').value='-1';}
+  jump(0);
+}
+function keep(){historyStack.push([rows,tasks,activeSeed]);if(historyStack.length>60)historyStack.shift();}
+function clickCell(j,v) {
+  if(v<0) return;
+  if(!editing) {
+    const i=runs[j].paths.findIndex(p=>p[tick]===v);
+    $('focus').value=Number($('focus').value)===i?-1:i;draw();return;
+  }
+  const pen=$('pen').value, i=Number($('who').value), w=rows[0].length;
+  const a=tasks.map(t=>[...t]),g=rows.slice();
+  if(pen==='wall') {
+    if(a.some(t=>t.includes(v))) throw Error('這格是起點或終點，請先移動端點。');
+    const y=Math.floor(v/w), x=v%w, s=g[y];
+    g[y]=s.slice(0,x)+(s[x]==='#'?'.':'#')+s.slice(x+1);
+  } else {
+    const col=pen==='start'?0:1;
+    if(rows.join('')[v]!=='.' || a.some((p,j)=>j!==i && p[col]===v)) throw Error('請選擇沒有相同類型端點的道路。');
+    a[i][col]=v;
+  }
+  keep();setCase(g,a,activeSeed,true);
+}
+$('blank').onclick=()=>guard(()=>{
+  const w=number('width'),h=number('height'),n=Math.min(number('count'),w*h);
+  keep();setCase(Array(h).fill('.'.repeat(w)),Array.from({length:n},(_,i)=>[i,w*h-i-1]),number('seed'),true);
+});
+$('undo').onclick=()=>{if(historyStack.length)setCase(...historyStack.pop(),true);};
+$('edit').onclick=$('finish').onclick=toggleEdit;
+$('play').onclick=play;
+$('reset').onclick=()=>{pause();jump(0);};
+$('step').onclick=()=>{pause();if(editing) toggleEdit();jump(tick+1);};
+$('time').oninput=()=>{pause();const v=Number($('time').value);if(editing) toggleEdit();jump(v);};
+$('speed').onchange=()=>{if(playing){pause();play();}};
+$('limit').onchange=()=>guard(calculate);
+$('focus').onchange=$('layer').onchange=draw;
+$('scene').onchange=()=>guard(()=>{if(editing)toggleEdit();if($('count').disabled && !['bay','middle'].includes($('scene').value))$('count').value=16;loadScene();});
+$('run').onclick=()=>guard(loadScene);
+$('save').onclick=()=>{
+  const data={format:'pathflow-1',grid:rows,tasks,seed:activeSeed,limit:Number($('limit').value),
+    runs:runs.map(({strategy,paths,order,status})=>({strategy,paths,order,status}))};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='PathFlow-'+activeSeed+'.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+  const files=Array.from($('file').files);$('file').value='';if(!files.length)return;
+  $('alert').hidden=true;pause();
+  try {
+    if(files.some(f=>f.size>5000000))throw Error('單一檔案上限為 5 MB。');
+    let grid,agents,seed=number('seed'),methods=[],limit=256;
+    if(files[0].name.toLowerCase().endsWith('.json')) {
+      const d=JSON.parse(await files[0].text());
+      grid=d.grid;agents=d.tasks;seed=d.seed;
+      if(![256,512].includes(d.limit) || !Number.isInteger(seed) || seed<1 || seed>2147483647) throw Error('此頁僅支援 256 或 512 步，種子為正的 31 位元整數。');
+      limit=d.limit;methods=d.runs?d.runs.map(r=>r.strategy):[d.strategy];
+    } else {
+      const map=files.find(f=>f.name.endsWith('.map')), sc=files.find(f=>f.name.endsWith('.scen'));
+      if(!map||!sc)throw Error('請同時選取 .map 與 .scen。');
+      const lines=(await map.text()).trim().split(/\r?\n/);
+      grid=lines.slice(4).map(s=>s.replace(/[T@OW]/g,'#').replace(/[GS]/g,'.'));
+      const w=grid[0].length,n=number('count');
+      if(lines[1]!=='height '+grid.length || lines[2]!=='width '+w)throw Error('地圖尺寸不符。');
+      agents=(await sc.text()).trim().split(/\r?\n/).slice(1,n+1).map(line=>{
+        const [,name,width,height,x,y,a,b]=line.split(/\s+/);
+        if(name!==map.name||+width!==w||+height!==grid.length||![x,a].every(i=>+i>=0&&+i<w)||![y,b].every(i=>+i>=0&&+i<grid.length))
+          throw Error('情境與地圖不符。');
+        return [+x+w*y,+a+w*b];
+      });
+      if(agents.length<n) throw Error('情境中的 NPC 數量不足。');
+    }
+    if(!Array.isArray(grid)||!grid.every(x=>typeof x==='string')||!Array.isArray(agents)||
+       !agents.every(a=>Array.isArray(a)&&a.length===2))throw Error('檔案格式不正確。');
+    simulate(grid,agents,'independent',seed);
+    $('limit').value=limit;methods.slice(0,2).forEach((k,i)=>{if(Object.hasOwn(names,k))panels[i].sel.value=k;});
+    if(editing)toggleEdit();setCase(grid,agents,seed,true);
+  } catch(e) {guard(()=>{throw e;});}
+};
+document.querySelectorAll('[data-tab]').forEach(btn=>btn.onclick=()=>{
+  pause();document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b===btn));
+  for(const id of ['lab','data','guide']) $(id).hidden=id!==btn.dataset.tab;
+  draw();
+});
+document.addEventListener('keydown',e=>{
+  if($('lab').hidden||editing||/INPUT|BUTTON|SELECT|SUMMARY/.test(e.target.tagName)) return;
+  if(e.code==='Space'){e.preventDefault();play();}
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();pause();jump(tick+(e.key==='ArrowLeft'?-1:1));}
+});
+window.addEventListener('resize',draw);
+guard(loadScene);
+
+function showFindings() {
+  const methods=['fixed','random','shortest','longest','topology'];
+  const body=methods.map(method=>{
+    const v=published.stats[method];
+    return '<tr><td>'+names[method]+'</td><td>'+v.success+' / '+v.n+'</td><td>'+
+      (100*v.rate).toFixed(1)+'%</td><td>'+Number(v.avg_delay).toFixed(3)+'</td><td>'+
+      Number(v.makespan).toFixed(2)+'</td><td>'+Number(v.median_ms).toFixed(2)+'</td></tr>';
+  }).join('');
+  $('findings').innerHTML='<article><h2>走廊裡的優勢，沒有延伸到整批地圖</h2>'+
+    '<p>在 42 組雙向走廊中，讓離岔路較遠的 NPC 先規劃，成功 38 組，固定順序成功 19 組。換到 500 個公開地圖案例，兩者只差一組，而且方向反轉。</p>'+
+    '<div class="overflow"><table><thead><tr><th>排序</th><th>成功數</th><th>成功率</th><th>平均延遲</th><th>平均完工</th><th>中位耗時 ms</th></tr></thead><tbody>'+body+'</tbody></table></div>'+
+    '<p>5 張地圖 × 20 組情境 × 5 種人數。規劃上限 256 步。成功率與耗時包含所有案例，延遲與完工步數只計五種策略都成功的 467 組。隨機排序採種子 42。此處顯示 C++ 實測值，互動模式使用 JavaScript。</p>'+
+    '<h2>換一組起終點，結果就會反轉</h2><p>在 maze-32-32-4 的同一張地圖、同樣 100 個 NPC 下，兩種排序有五個案例的成敗不同。下面兩個按鈕各載入其中一組，路徑會即時重算。</p>'+
+    '<div class="actions"><button data-replay="3">情境 03 · 岔路優先成功</button><button data-replay="7">情境 07 · 固定順序成功</button></div>'+
+    '<h2>把上限從 256 改成 512 步</h2><p>按上方任一情境後，只更動「步數上限」。情境 03 的固定順序要 263 步，情境 07 的岔路優先要 397 步。原本超出 256 步的 57 次試跑在 512 步內全部成功。合併原結果，固定順序和岔路優先都能完成 495／500 組。</p>'+
+    '<h2>什麼時候該看延遲？</h2><p>若玩家關心全隊通過的時間，長程優先在共同成功案例裡平均花 64.25 步，固定順序平均花 68.07 步。這是本批場景的結果，無法保證適用於其他地圖。比較 50 與 100 人時，還要注意共同成功的樣本由 98 組降至 69 組。</p>'+
+    '<p>資料來源為 <a href="https://www.movingai.com/benchmarks/mapf.html">Moving AI Lab</a>（Nathan Sturtevant，Stern et al., 2019）。場景座標以一維索引重編，採 <a href="https://opendatacommons.org/licenses/by/1-0/">ODC-By 1.0</a>。</p></article>';
+  document.querySelectorAll('[data-replay]').forEach(button=>{
+    button.onclick=()=>guard(()=>{
+      if(editing)toggleEdit();
+      panels[0].sel.value='fixed';panels[1].sel.value='topology';
+      $('limit').value='256';$('layer').value='traffic';
+      document.querySelector('[data-tab="lab"]').click();
+      setCase(published.grid.slice(),published.tasks[button.dataset.replay].map(t=>t.slice()),42,true);
+      window.scrollTo(0,0);
+    });
+  });
+}
+showFindings();
+</script>
+</body></html>
